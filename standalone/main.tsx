@@ -5,7 +5,7 @@ import { RouterProvider, createRouter, createHashHistory } from "@tanstack/react
 import { routeTree } from "../src/routeTree.gen";
 import "../src/styles.css";
 import { runGate } from "./gate";
-import { attachBridge } from "./stubs/local-engine";
+import { localClient, attachBridge } from "./stubs/local-engine";
 import { identityOk, installAntiTamper } from "./guard";
 
 const queryClient = new QueryClient({
@@ -51,6 +51,7 @@ void (async () => {
   const { ok, bridge } = await runGate();
   if (!ok) return;
   if (bridge) attachBridge(bridge, "fsa");
+  window.masarWorkflowClient = localClient;
   const rootEl = document.getElementById("root")!;
   ReactDOM.createRoot(rootEl).render(
     <React.StrictMode>

@@ -17,9 +17,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useState } from "react";
 import { ROLE_LABELS, PROTECTED_USERNAME } from "@/lib/branding";
 
+import { CoordinatorAssignment } from "@/components/coordinator-assignment";
 import { toast } from "sonner";
 
-export const Route = createFileRoute("/_app/teachers")({ component: TeachersPage });
+export const Route = createFileRoute("/_app/teachers")({ component: TeachersPage, head: () => ({ meta: [{ title: "المعلمون والحسابات | مسار" }, { name: "description", content: "إدارة حسابات المدرسة وإسناد الصفوف والمواد ومنسقي المواد." }, { property: "og:title", content: "حسابات المدرسة | مسار" }, { property: "og:description", content: "إدارة المعلمين ومنسقي المواد في مسار." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }) });
 
 const emptyForm = { username: "", full_name: "", password: "", email: "", role: "teacher" as string, subject_id: "", class_ids: [] as string[] };
 
@@ -249,6 +250,7 @@ function TeachersPage() {
                   </Button>
                 </div>
               )}
+              <CoordinatorAssignment userId={u.id} subjects={subjects} />
               <div className="grid grid-cols-2 gap-2">
                 <Button
                   variant={active ? "outline" : "default"}

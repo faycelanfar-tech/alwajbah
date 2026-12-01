@@ -23,6 +23,7 @@ import { Route as AppPositiveRouteImport } from './routes/_app/positive'
 import { Route as AppReportsRouteImport } from './routes/_app/reports'
 import { Route as AppRewardsRouteImport } from './routes/_app/rewards'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
+import { Route as AppSwapsRouteImport } from './routes/_app/swaps'
 import { Route as AppTeachersRouteImport } from './routes/_app/teachers'
 import { Route as AppToolsRouteImport } from './routes/_app/tools'
 import { Route as AppStudentsIndexRouteImport } from './routes/_app/students.index'
@@ -99,6 +100,11 @@ const AppSettingsRoute = AppSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSwapsRoute = AppSwapsRouteImport.update({
+  id: '/swaps',
+  path: '/swaps',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppTeachersRoute = AppTeachersRouteImport.update({
   id: '/teachers',
   path: '/teachers',
@@ -144,6 +150,7 @@ export interface FileRoutesByFullPath {
   '/reports': typeof AppReportsRoute
   '/rewards': typeof AppRewardsRoute
   '/settings': typeof AppSettingsRoute
+  '/swaps': typeof AppSwapsRoute
   '/teachers': typeof AppTeachersRoute
   '/tools': typeof AppToolsRoute
   '/students/$id': typeof AppStudentsIdRoute
@@ -165,6 +172,7 @@ export interface FileRoutesByTo {
   '/reports': typeof AppReportsRoute
   '/rewards': typeof AppRewardsRoute
   '/settings': typeof AppSettingsRoute
+  '/swaps': typeof AppSwapsRoute
   '/teachers': typeof AppTeachersRoute
   '/tools': typeof AppToolsRoute
   '/students/$id': typeof AppStudentsIdRoute
@@ -188,6 +196,7 @@ export interface FileRoutesById {
   '/_app/reports': typeof AppReportsRoute
   '/_app/rewards': typeof AppRewardsRoute
   '/_app/settings': typeof AppSettingsRoute
+  '/_app/swaps': typeof AppSwapsRoute
   '/_app/teachers': typeof AppTeachersRoute
   '/_app/tools': typeof AppToolsRoute
   '/_app/students/$id': typeof AppStudentsIdRoute
@@ -211,6 +220,7 @@ export interface FileRouteTypes {
     | '/reports'
     | '/rewards'
     | '/settings'
+    | '/swaps'
     | '/teachers'
     | '/tools'
     | '/students/$id'
@@ -232,6 +242,7 @@ export interface FileRouteTypes {
     | '/reports'
     | '/rewards'
     | '/settings'
+    | '/swaps'
     | '/teachers'
     | '/tools'
     | '/students/$id'
@@ -254,6 +265,7 @@ export interface FileRouteTypes {
     | '/_app/reports'
     | '/_app/rewards'
     | '/_app/settings'
+    | '/_app/swaps'
     | '/_app/teachers'
     | '/_app/tools'
     | '/_app/students/$id'
@@ -370,6 +382,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/swaps': {
+      id: '/_app/swaps'
+      path: '/swaps'
+      fullPath: '/swaps'
+      preLoaderRoute: typeof AppSwapsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/teachers': {
       id: '/_app/teachers'
       path: '/teachers'
@@ -425,6 +444,7 @@ interface AppRouteChildren {
   AppReportsRoute: typeof AppReportsRoute
   AppRewardsRoute: typeof AppRewardsRoute
   AppSettingsRoute: typeof AppSettingsRoute
+  AppSwapsRoute: typeof AppSwapsRoute
   AppTeachersRoute: typeof AppTeachersRoute
   AppToolsRoute: typeof AppToolsRoute
   AppStudentsIdRoute: typeof AppStudentsIdRoute
@@ -443,6 +463,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppReportsRoute: AppReportsRoute,
   AppRewardsRoute: AppRewardsRoute,
   AppSettingsRoute: AppSettingsRoute,
+  AppSwapsRoute: AppSwapsRoute,
   AppTeachersRoute: AppTeachersRoute,
   AppToolsRoute: AppToolsRoute,
   AppStudentsIdRoute: AppStudentsIdRoute,

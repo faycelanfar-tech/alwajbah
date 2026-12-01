@@ -14,9 +14,11 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ClipboardCheck, AlertCircle, CheckCircle2, Copy, Printer } from "lucide-react";
 import { printPledge, verbalWarningCount, type PledgeKind } from "@/lib/pledge-print";
+import { OfficialFormsDialog } from "@/components/official-forms-dialog";
+import { appendAction, parseWarningDescription } from "@/lib/workflow-rules";
 import { useSettings } from "@/hooks/use-settings";
 
-export const Route = createFileRoute("/_app/actions")({ component: ActionsPage });
+export const Route = createFileRoute("/_app/actions")({ component: ActionsPage, head: () => ({ meta: [{ title: "الإجراءات والنماذج الرسمية | مسار" }, { name: "description", content: "متابعة إجراءات المخالفات وطباعة النماذج الرسمية والتنبيهات." }, { property: "og:title", content: "الإجراءات | مسار" }, { property: "og:description", content: "الإجراءات المتتابعة ونماذج سلوك الطلبة." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }) });
 
 const severityColor: Record<string, string> = {
   "الأولى": "bg-emerald-100 text-emerald-700 border-emerald-200",
@@ -143,11 +145,13 @@ async function violationOccurrence(v: any): Promise<number | null> {
 function ViolationCard({ v, readOnly, options = [] }: { v: any; readOnly?: boolean; options?: string[] }) {
   const qc = useQueryClient();
   const { displayName, settings } = useSettings();
-  const { profile } = useAuth();
+  const { profile, role } = useAuth();
+  const roleForClear = role === "admin";
   const doPrint = async (kind: PledgeKind) => printPledge({
     kind, schoolName: displayName, logoUrl: (settings as any).logo_url, letterheadUrl: (settings as any).letterhead_url,
     footerUrl: (settings as any).footer_url, showIdentity: (settings as any).print_show_identity,
-    verbalWarnings: kind === "teacher" ? await verbalWarningCount(v.student_id) : null,
+    verbalWarnings: kind === "teacher" ? (parseWarningDescription(v.description).length || await verbalWarningCount(v.student_id)) : null,
+    warnings: parseWarningDescription(v.description),
     occurrence: await violationOccurrence(v),
     studentName: v.students?.full_name || "", className: v.students?.classes?.name,
     date: v.violation_date, period: v.period, violation: v.violation_types?.name,
@@ -158,26 +162,21 @@ function ViolationCard({ v, readOnly, options = [] }: { v: any; readOnly?: boole
   });
   const printBtns = (
     <>
+      <OfficialFormsDialog violation={v} />
       <Button variant="outline" size="sm" onClick={() => doPrint("pledge")}><Printer className="w-4 h-4 ml-1" /> نموذج (1) تعهد طالب</Button>
       <Button variant="outline" size="sm" onClick={() => doPrint("referral")}><Printer className="w-4 h-4 ml-1" /> نموذج (2) تحويل لمنسق شؤون الطلاب</Button>
       <Button variant="outline" size="sm" onClick={() => doPrint("teacher")}><Printer className="w-4 h-4 ml-1" /> نموذج (3) تحويل من المعلم</Button>
     </>
   );
-  const preset = v.action_taken && options.includes(String(v.action_taken).split(" — ")[0])
-    ? String(v.action_taken).split(" — ")[0] : (v.action_taken ? CUSTOM_ACTION : "");
-  const [action, setAction] = useState<string>(preset);
-  const [notes, setNotes] = useState<string>(() => {
-    if (!v.action_taken) return "";
-    const parts = String(v.action_taken).split(" — ");
-    return preset === CUSTOM_ACTION ? String(v.action_taken) : parts.slice(1).join(" — ");
-  });
+  const [action, setAction] = useState<string>("");
+  const [notes, setNotes] = useState<string>("");
 
   const save = useMutation({
     mutationFn: async () => {
       const custom = action === CUSTOM_ACTION;
       const final = custom ? notes.trim() : [action, notes.trim()].filter(Boolean).join(" — ");
       if (!final) throw new Error("اكتب أو اختر الإجراء أولاً");
-      const { error } = await supabase.from("violations").update({ action_taken: final }).eq("id", v.id);
+      const { error } = await supabase.from("violations").update({ action_taken: appendAction(v.action_taken, final, profile?.full_name || profile?.username || "المشرف", new Date().toLocaleString("en-GB")) }).eq("id", v.id);
       if (error) throw error;
       // حفظ نص الإجراء المخصص ليظهر لاحقاً في القائمة المنسدلة
       if (custom) {
@@ -188,7 +187,8 @@ function ViolationCard({ v, readOnly, options = [] }: { v: any; readOnly?: boole
       }
     },
     onSuccess: () => {
-      toast.success("تم تسجيل الإجراء");
+      toast.success("تمت إضافة الإجراء دون حذف الإجراءات السابقة");
+      setAction(""); setNotes("");
       qc.invalidateQueries({ queryKey: ["violations-actions"] });
       qc.invalidateQueries({ queryKey: ["action-templates"] });
       qc.invalidateQueries({ queryKey: ["violations"] });
@@ -243,11 +243,12 @@ function ViolationCard({ v, readOnly, options = [] }: { v: any; readOnly?: boole
         {readOnly ? (
           <div className="pt-2 border-t text-sm">
             <span className="text-muted-foreground">الإجراء المتخذ: </span>
-            <span className="font-medium break-words">{v.action_taken || "بانتظار إجراء"}</span>
+            <span className="font-medium break-words whitespace-pre-wrap">{v.action_taken || "بانتظار إجراء"}</span>
             <div className="flex gap-2 mt-2 flex-wrap">{printBtns}</div>
           </div>
         ) : (
           <>
+            {v.action_taken && <p className="text-sm whitespace-pre-wrap border-t pt-3">{v.action_taken}</p>}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t">
               <div className="space-y-2">
                 <Label>الإجراء المتخذ</Label>
@@ -273,11 +274,11 @@ function ViolationCard({ v, readOnly, options = [] }: { v: any; readOnly?: boole
             <div className="flex justify-end gap-2 flex-wrap">
               {printBtns}
               <Button variant="ghost" size="sm" onClick={copyAction}><Copy className="w-4 h-4 ml-1" /> نسخ النص</Button>
-              {v.action_taken && (
+              {v.action_taken && roleForClear && (
                 <Button variant="outline" onClick={() => clear.mutate()} disabled={clear.isPending}>إلغاء الإجراء</Button>
               )}
               <Button onClick={() => save.mutate()} disabled={save.isPending || (!action || (action === CUSTOM_ACTION && !notes.trim()))}>
-                {v.action_taken ? "تحديث الإجراء" : "حفظ الإجراء"}
+                {v.action_taken ? "إضافة إجراء آخر" : "حفظ الإجراء"}
               </Button>
             </div>
           </>

@@ -9,3 +9,8 @@
 - [x] Fix sidebar logo in offline version; school name back in header
 - [x] Verbal warnings with date+time; print teacher referral at 3 warnings
 - [x] Review IP range + activation key gate (v3.9)
+- [ ] Add lesson swaps, coordinator assignments, approval and conflict checks
+- [ ] Add uploaded official action forms with configured header and footer
+- [ ] Include teacher verbal warnings in printed reports
+- [ ] Preserve and print multiple actions chronologically
+- [ ] Verify updated flows and deliver updated standalone ZIP
