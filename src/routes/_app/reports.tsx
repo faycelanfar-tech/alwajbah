@@ -309,7 +309,7 @@ function ReportsPage() {
         <td>${esc(v.students?.classes?.name || "")}</td>
         <td>${esc(v.violation_types?.name || "")}</td>
         <td>${esc(v.violation_types?.severity || "")}</td>
-        <td>${esc(v.action_taken || "—")}</td>
+        <td style="white-space:pre-wrap">${esc(v.action_taken || "—")}</td>
         <td>${esc(v.profiles?.full_name || v.profiles?.username || "")}</td>
       </tr>`).join("");
     const html = `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8">
@@ -591,7 +591,7 @@ function ReportsPage() {
                     <td className="p-2">{v.students?.classes?.name || "—"}</td>
                     <td className="p-2">{v.violation_types?.name || "—"}</td>
                     <td className="p-2">{v.violation_types?.severity || "—"}</td>
-                    <td className="p-2">{v.action_taken || "—"}</td>
+                    <td className="p-2 whitespace-pre-wrap">{v.action_taken || "—"}</td>
                   </tr>
                 ))}
               </tbody>

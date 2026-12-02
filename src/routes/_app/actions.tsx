@@ -15,7 +15,8 @@ import { toast } from "sonner";
 import { ClipboardCheck, AlertCircle, CheckCircle2, Copy, Printer } from "lucide-react";
 import { printPledge, verbalWarningCount, type PledgeKind } from "@/lib/pledge-print";
 import { OfficialFormsDialog } from "@/components/official-forms-dialog";
-import { appendAction, parseWarningDescription } from "@/lib/workflow-rules";
+import { appendAction, splitActions } from "@/lib/workflow-rules";
+import { loadViolationWarnings } from "@/lib/workflow-store";
 import { useSettings } from "@/hooks/use-settings";
 
 export const Route = createFileRoute("/_app/actions")({ component: ActionsPage, head: () => ({ meta: [{ title: "الإجراءات والنماذج الرسمية | مسار" }, { name: "description", content: "متابعة إجراءات المخالفات وطباعة النماذج الرسمية والتنبيهات." }, { property: "og:title", content: "الإجراءات | مسار" }, { property: "og:description", content: "الإجراءات المتتابعة ونماذج سلوك الطلبة." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }) });
@@ -147,19 +148,22 @@ function ViolationCard({ v, readOnly, options = [] }: { v: any; readOnly?: boole
   const { displayName, settings } = useSettings();
   const { profile, role } = useAuth();
   const roleForClear = role === "admin";
-  const doPrint = async (kind: PledgeKind) => printPledge({
-    kind, schoolName: displayName, logoUrl: (settings as any).logo_url, letterheadUrl: (settings as any).letterhead_url,
-    footerUrl: (settings as any).footer_url, showIdentity: (settings as any).print_show_identity,
-    verbalWarnings: kind === "teacher" ? (parseWarningDescription(v.description).length || await verbalWarningCount(v.student_id)) : null,
-    warnings: parseWarningDescription(v.description),
-    occurrence: await violationOccurrence(v),
-    studentName: v.students?.full_name || "", className: v.students?.classes?.name,
-    date: v.violation_date, period: v.period, violation: v.violation_types?.name,
-    severity: v.violation_types?.severity, description: v.description,
-    studentNumber: v.students?.student_number,
-    teacherName: v.profiles?.full_name || v.profiles?.username,
-    action: v.action_taken, supervisorName: profile?.full_name || profile?.username,
-  });
+  const doPrint = async (kind: PledgeKind) => {
+    const ws = await loadViolationWarnings(v);
+    printPledge({
+      kind, schoolName: displayName, logoUrl: (settings as any).logo_url, letterheadUrl: (settings as any).letterhead_url,
+      footerUrl: (settings as any).footer_url, showIdentity: (settings as any).print_show_identity,
+      verbalWarnings: kind === "teacher" ? (ws.length || await verbalWarningCount(v.student_id)) : null,
+      warnings: ws,
+      occurrence: await violationOccurrence(v),
+      studentName: v.students?.full_name || "", className: v.students?.classes?.name,
+      date: v.violation_date, period: v.period, violation: v.violation_types?.name,
+      severity: v.violation_types?.severity, description: v.description,
+      studentNumber: v.students?.student_number,
+      teacherName: v.profiles?.full_name || v.profiles?.username,
+      action: v.action_taken, supervisorName: profile?.full_name || profile?.username,
+    });
+  };
   const printBtns = (
     <>
       <OfficialFormsDialog violation={v} />
@@ -248,7 +252,14 @@ function ViolationCard({ v, readOnly, options = [] }: { v: any; readOnly?: boole
           </div>
         ) : (
           <>
-            {v.action_taken && <p className="text-sm whitespace-pre-wrap border-t pt-3">{v.action_taken}</p>}
+            {v.action_taken && (
+              <div className="border-t pt-3 space-y-1 text-sm">
+                <p className="text-xs font-medium text-muted-foreground">الإجراءات المتخذة حسب تسلسلها:</p>
+                <ol className="list-decimal list-inside space-y-1">
+                  {splitActions(v.action_taken).map((step, i) => <li key={i} className="break-words">{step}</li>)}
+                </ol>
+              </div>
+            )}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t">
               <div className="space-y-2">
                 <Label>الإجراء المتخذ</Label>

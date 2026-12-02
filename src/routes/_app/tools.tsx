@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { db as supabase } from "@/lib/db";
 import { useAuth } from "@/hooks/use-auth";
@@ -12,6 +12,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Shuffle, Users, Award, CalendarDays, Plus, Minus, Printer, RotateCcw, Timer, MessageSquareWarning, Play, Pause, Trash2 } from "lucide-react";
 import { esc, printHtml } from "@/lib/academic-print";
 import { printPledge } from "@/lib/pledge-print";
+import { workflowRows, putWorkflow, deleteWorkflow } from "@/lib/workflow-store";
+import type { WarningRow } from "@/lib/workflow-rules";
+import { toast } from "sonner";
 const localDate = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 export const Route = createFileRoute("/_app/tools")({
@@ -297,19 +300,24 @@ function ClassTimer() {
   );
 }
 
-type Warn = { id: string; student: string; date: string; time?: string; reason: string };
 function VerbalWarnings({ classId }: { classId: string }) {
   const { data: students = [] } = useStudents(classId);
   const { displayName, settings } = useSettings();
   const { profile, user } = useAuth();
-  const key = `awj-warnings-${classId}`;
-  const [list, setList] = useState<Warn[]>([]);
+  const qc = useQueryClient();
+  const legacyKey = `awj-warnings-${classId}`;
   const [student, setStudent] = useState("");
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState("");
   const [convName, setConvName] = useState("");
   const [convPeriod, setConvPeriod] = useState("");
   const [convType, setConvType] = useState("");
+  const { data: allWarnings = [] } = useQuery({
+    queryKey: ["verbal-warnings", classId],
+    enabled: !!classId,
+    queryFn: () => workflowRows<WarningRow>("verbal_warnings"),
+    refetchInterval: 4000,
+  });
   const { data: vtypes = [] } = useQuery({
     queryKey: ["violation_types"],
     queryFn: async () => {
@@ -318,15 +326,58 @@ function VerbalWarnings({ classId }: { classId: string }) {
     },
   });
   useEffect(() => {
-    if (!classId) return;
-    try { setList(JSON.parse(localStorage.getItem(key) || "[]")); } catch { setList([]); }
-  }, [classId]);
+    if (!classId || !students.length) return;
+    try {
+      const raw = localStorage.getItem(legacyKey);
+      if (!raw) return;
+      const legacy: any[] = JSON.parse(raw);
+      if (!Array.isArray(legacy) || !legacy.length) { localStorage.removeItem(legacyKey); return; }
+      void (async () => {
+        for (const w of legacy) {
+          const st = students.find((s: any) => s.full_name === w.student);
+          await putWorkflow("verbal_warnings", {
+            id: String(w.id || crypto.randomUUID()),
+            student_id: st?.id || "",
+            class_id: classId,
+            teacher_id: user?.id || "",
+            student: w.student,
+            date: w.date || localDate(),
+            time: w.time || "",
+            reason: w.reason || "",
+            converted_id: "",
+          });
+        }
+        localStorage.removeItem(legacyKey);
+        qc.invalidateQueries({ queryKey: ["verbal-warnings", classId] });
+      })();
+    } catch { /* ignore */ }
+  }, [classId, students.length]);
   if (!classId) return <NeedClass />;
-  const save = (l: Warn[]) => { setList(l); localStorage.setItem(key, JSON.stringify(l)); };
-  const add = () => {
+  const list = allWarnings
+    .filter((w) => w.class_id === classId && !w.converted_id)
+    .slice()
+    .sort((a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`));
+  const add = async () => {
     if (!student) return;
-    save([{ id: String(Date.now()), student, date: localDate(), time: new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }), reason: reason.trim() }, ...list]);
+    const st = students.find((s: any) => s.full_name === student);
+    await putWorkflow("verbal_warnings", {
+      id: crypto.randomUUID(),
+      student_id: st?.id || "",
+      class_id: classId,
+      teacher_id: user?.id || "",
+      student,
+      date: localDate(),
+      time: new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }),
+      reason: reason.trim(),
+      converted_id: "",
+    });
     setReason("");
+    qc.invalidateQueries({ queryKey: ["verbal-warnings", classId] });
+    toast.success("تم تسجيل التنبيه الشفهي");
+  };
+  const removeWarning = async (id: string) => {
+    await deleteWorkflow("verbal_warnings", id);
+    qc.invalidateQueries({ queryKey: ["verbal-warnings", classId] });
   };
   const counts: Record<string, number> = {};
   list.forEach((w) => { counts[w.student] = (counts[w.student] || 0) + 1; });
@@ -346,19 +397,25 @@ function VerbalWarnings({ classId }: { classId: string }) {
     const name = convName;
     const st: any = students.find((s: any) => s.full_name === name);
     if (!st || !user) return;
-    if (!convPeriod || !convType) { alert("اختر الحصة ونوع المخالفة"); return; }
+    if (!convPeriod || !convType) { toast.error("اختر الحصة ونوع المخالفة"); return; }
     const ws = list.filter((w) => w.student === name).slice().reverse();
     setBusy(name);
     const desc = "تكرار التنبيهات الشفهية (" + ws.length + "):\n" + ws.map((w, i) => `${i + 1}) ${w.date}${w.time ? " الساعة " + w.time : ""}${w.reason ? " — " + w.reason : ""}`).join("\n");
-    const { error } = await supabase.from("violations").insert({
+    const { data: inserted, error } = await supabase.from("violations").insert({
       student_id: st.id, type_id: convType, period: Number(convPeriod), description: desc, action_taken: null,
       violation_date: localDate(), created_by: user.id,
-    });
+    }).select("id").single();
     setBusy("");
-    if (error) { alert("تعذر التحويل: " + error.message); return; }
-    save(list.filter((w) => w.student !== name));
+    if (error) { toast.error("تعذر التحويل: " + error.message); return; }
+    const violationId = (inserted as any)?.id || crypto.randomUUID();
+    for (const w of ws) {
+      await putWorkflow("verbal_warnings", { ...w, student_id: st.id, converted_id: violationId });
+    }
+    qc.invalidateQueries({ queryKey: ["verbal-warnings", classId] });
+    qc.invalidateQueries({ queryKey: ["violations-actions"] });
+    qc.invalidateQueries({ queryKey: ["violations"] });
     setConvName(""); setConvPeriod(""); setConvType("");
-    alert("تم تحويل التنبيهات إلى مخالفة، وهي الآن بانتظار إجراء المشرف في صفحة الإجراءات.");
+    toast.success("تم تحويل التنبيهات إلى مخالفة، وهي الآن بانتظار إجراء المشرف في صفحة الإجراءات.");
   };
   return (
     <div className="space-y-4">
@@ -411,7 +468,7 @@ function VerbalWarnings({ classId }: { classId: string }) {
           {list.map((w) => (
             <div key={w.id} className="flex items-center justify-between gap-2 border-b last:border-0 py-1 text-sm">
               <span><b>{w.student}</b> — {w.date}{w.time ? ` الساعة ${w.time}` : ""}{w.reason ? ` — ${w.reason}` : ""}</span>
-              <Button size="icon" variant="ghost" onClick={() => save(list.filter((x) => x.id !== w.id))}><Trash2 className="w-4 h-4" /></Button>
+              <Button size="icon" variant="ghost" onClick={() => removeWarning(w.id)}><Trash2 className="w-4 h-4" /></Button>
             </div>
           ))}
         </CardContent>
