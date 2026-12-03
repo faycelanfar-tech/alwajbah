@@ -13,4 +13,5 @@
 - [x] Add uploaded official action forms with configured header and footer
 - [x] Include teacher verbal warnings in printed reports
 - [x] Preserve and print multiple actions chronologically
-- [ ] Verify updated flows and deliver updated standalone ZIP
+- [x] Fix official forms formatting, student name, 11-digit LTR personal ID, and empty cells across all 21 templates
+- [x] Verify visually & deliver updated standalone ZIP (masar-onedrive_v4.2.zip)

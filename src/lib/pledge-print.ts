@@ -53,7 +53,8 @@ export function printPledge(opts: {
   const d = o.date ? new Date(o.date) : new Date();
   const day = isNaN(d.getTime()) ? "" : DAYS[d.getDay()];
   const dateStr = o.date || new Date().toISOString().slice(0, 10);
-  const digits = String(o.studentNumber || "").replace(/\s/g, "").slice(0, 11).split("");
+  const studentName = String(o.studentName || "").replace(/^[\s"'«»]+|[\s"'«»]+$/g, "").trim();
+  const digits = String(o.studentNumber || "").replace(/\D/g, "").slice(0, 11).split("");
   const idCells = `<td class="ids-wrap"><table class="ids" dir="ltr"><tr>${Array.from({ length: 11 }, (_, i) => `<td class="dg">${esc(digits[i] || "")}</td>`).join("")}</tr></table></td>`;
   const cls = splitClass(o.className, o.section);
   const actions = splitActions(o.action);
@@ -64,7 +65,7 @@ export function printPledge(opts: {
   const head = (o.letterheadUrl ? `<img class="lh" src="${esc(o.letterheadUrl)}">` : "")
     + (o.showIdentity ? `<div class="top">${o.logoUrl ? `<img src="${esc(o.logoUrl)}">` : ""}<div>${esc(o.schoolName)}</div></div>` : "");
   const foot = o.footerUrl ? `<img class="fo" src="${esc(o.footerUrl)}">` : "";
-  const studentRows = `<tr><td class="g">اسم الطالب</td><td colspan="3">${esc(o.studentName)}</td></tr>
+  const studentRows = `<tr><td class="g">اسم الطالب</td><td colspan="3">${esc(studentName)}</td></tr>
 <tr><td class="g">الصف</td><td>${esc(cls.grade)}</td><td class="g w">الشعبة</td><td class="c">${esc(cls.section)}</td></tr>`;
 
   const form1 = `
@@ -75,7 +76,7 @@ export function printPledge(opts: {
 <td class="g">المخالفة للمرة ( ${esc(o.occurrence ?? "  ")} )</td><td class="g">تاريخ المخالفة</td><td colspan="2">${esc(o.date || "")}</td></tr>
 <tr><td class="g">نوع المخالفة</td><td></td><td class="g">درجة المخالفة</td><td></td><td class="g">المخالفة للمرة (    )</td><td class="g">تاريخ المخالفة</td><td colspan="2"></td></tr>
 <tr><td class="g">نوع المخالفة</td><td></td><td class="g">درجة المخالفة</td><td></td><td class="g">المخالفة للمرة (    )</td><td class="g">تاريخ المخالفة</td><td colspan="2"></td></tr>
-<tr><td colspan="8" class="txt">أتعهد أنا الطالب: <b>${esc(o.studentName)}</b><br>
+<tr><td colspan="8" class="txt">أتعهد أنا الطالب: <b>${esc(studentName)}</b><br>
 <div class="c">بالالتزام الكامل بلوائح ونظم المدرسة وعدم تكرار المخالفات التي سبق وقمت بها.<br>
 وفي حالة تكرار ذلك سوف تقوم إدارة المدرسة باتخاذ الإجراءات المتبعة حسب اللوائح والقوانين الخاصة بسياسة إدارة سلوك الطلبة 2026 بوزارة التعليم والتعليم العالي.</div></td></tr>
 </table>
@@ -115,7 +116,7 @@ ${studentRows}
 <table>
 <tr><td colspan="2" class="c" style="height:50px">إخطار ولي الأمر بالواقعة والإجراء التالي لما بعد إثبات الواقعة : &nbsp; تم (&nbsp;&nbsp;&nbsp;) &nbsp;&nbsp;&nbsp; لم يتم (&nbsp;&nbsp;&nbsp;)</td></tr>
 <tr><td class="g c">اسم الطالب</td><td class="g c">التوقيع</td></tr>
-<tr class="tall"><td class="c">${esc(o.studentName)}</td><td></td></tr>
+<tr class="tall"><td class="c">${esc(studentName)}</td><td></td></tr>
 </table>
 <div class="c"><b><u>توصيات إدارة المدرسة :</u></b></div>
 <div class="dots"></div><div class="dots"></div>
@@ -147,7 +148,7 @@ ${Array.from({ length: Math.max(3, warnings.length) }, (_, k) => { const w = war
 <table>
 <tr><td colspan="3" class="txt">أُقرّ أنا المعلم: <b>${esc(o.teacherName || "")}</b> بأنني قمت بتنبيه الطالب المذكور شفهياً وفق ما هو موضّح أعلاه، ولم يلتزم الطالب، وعليه أحيله إلى المشرف الإداري لاتخاذ الإجراء المناسب حسب سياسة إدارة سلوك الطلبة 2026.</td></tr>
 <tr><td class="g c">توقيع المعلم المحيل</td><td class="g c">توقيع المشرف الإداري المستلم</td><td class="g c">توقيع الطالب</td></tr>
-<tr><td class="c sm">${esc(o.teacherName || "")}</td><td class="c sm">${esc(o.supervisorName || "")}</td><td class="c sm">${esc(o.studentName)}</td></tr>
+<tr><td class="c sm">${esc(o.teacherName || "")}</td><td class="c sm">${esc(o.supervisorName || "")}</td><td class="c sm">${esc(studentName)}</td></tr>
 <tr class="tall"><td></td><td></td><td></td></tr>
 </table>
 <table>
@@ -155,7 +156,7 @@ ${Array.from({ length: Math.max(3, warnings.length) }, (_, k) => { const w = war
 <tr class="big"><td>${actions.length ? actions.map((a, i) => `${i + 1}. ${esc(a)}`).join("<br>") : ""}</td></tr>
 </table>`;
 
-  const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${title} - ${esc(o.studentName)}</title>
+  const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${title} - ${esc(studentName)}</title>
 <style>
 @page{size:A4 portrait;margin:10mm}
 *{box-sizing:border-box}body{font-family:"Times New Roman",Arial,sans-serif;color:#000;margin:0;font-size:13.5px;font-weight:600}

@@ -11,6 +11,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Shuffle, Users, Award, CalendarDays, Plus, Minus, Printer, RotateCcw, Timer, MessageSquareWarning, Play, Pause, Trash2 } from "lucide-react";
 import { esc, printHtml } from "@/lib/academic-print";
+import { cleanText } from "@/lib/official-print";
 import { printPledge } from "@/lib/pledge-print";
 import { workflowRows, putWorkflow, deleteWorkflow } from "@/lib/workflow-store";
 import type { WarningRow } from "@/lib/workflow-rules";
@@ -215,7 +216,7 @@ function Certificates({ classId }: { classId: string }) {
       ${school ? `<div class="min">${esc(school)}</div>` : ""}
       <h1>شهادة تقدير وتكريم</h1>
       <p>تُقدّم إدارة المدرسة ومعلّم مادة <b>${subj}</b> بخالص الشُّكرِ والتقديرِ للطالب:</p>
-      <div class="name">${esc(n)}</div>
+      <div class="name">${esc(cleanText(n))}</div>
       <p>وذلك نظير ${esc(reason)} وتألّقه الملحوظ خلال الفصل الدراسي في مادة <b>${subj}</b>،<br>متمنّين له دوام التوفيق والنجاح ومزيداً من العطاء.</p>
       <div class="sig"><div>التاريخ: ____/____/${new Date().getFullYear()} م</div><div>معلّم المادة<br><b>${esc(profile?.full_name || "")}</b><br>.......................</div></div>
     </div></div>`).join("");

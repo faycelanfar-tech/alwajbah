@@ -8,6 +8,7 @@ import { ArrowRight, Printer, TrendingDown, TrendingUp, Award, AlertTriangle } f
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, PieChart, Pie, Cell, Legend } from "recharts";
 import { brandTop, brandBottom } from "@/lib/print-branding";
 import { printHtml } from "@/lib/academic-print";
+import { cleanText } from "@/lib/official-print";
 import { useSettings } from "@/hooks/use-settings";
 import { useMemo } from "react";
 
@@ -176,8 +177,8 @@ function StudentProfile() {
         </div>
       </header>
       <div class="meta">
-        <div><b>اسم الطالب</b>${esc(student?.full_name)}</div>
-        <div><b>رقم الطالب</b>${esc(student?.student_number || "—")}</div>
+        <div><b>اسم الطالب</b>${esc(cleanText(student?.full_name))}</div>
+        <div><b>الرقم الشخصي</b><span dir="ltr">${esc(cleanText(student?.student_number) || "—")}</span></div>
         <div><b>الفصل</b>${esc((student as any)?.classes?.name || "—")}</div>
       </div>
       <div class="stats">
