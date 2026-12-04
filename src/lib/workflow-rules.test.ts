@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { swapConflict, canConfirmSwap, canDeleteSwap, parseWarningDescription, appendAction, splitActions, type Swap } from './workflow-rules';
+import { swapConflict, canConfirmSwap, canApprovePartner, approveSwap, canViewSwap, canDeleteSwap, parseWarningDescription, appendAction, splitActions, type Swap } from './workflow-rules';
 import { officialTemplates, buildOfficialBody, printDocument } from './official-print';
 const swap: Swap = { id: 'a', requester_id: 't1', partner_id: 't2', coordinator_id: 'c', date: '2026-12-01', period: 3, status: 'pending' };
 describe('تبديل الحصص', () => {
@@ -7,7 +7,39 @@ describe('تبديل الحصص', () => {
  test('لا يسمح بتبديل معلم طرف في تبديل سابق مع معلم ثالث في الحصة نفسها', () => expect(swapConflict({...swap,id:'b',requester_id:'t3',partner_id:'t2'}, [swap])).not.toBe(''));
  test('لا يتعارض مع حصة مختلفة', () => expect(swapConflict({...swap,id:'b',period:4}, [swap])).toBe(''));
  test('يمنع التبديل مع النفس', () => expect(swapConflict({...swap,id:'b',partner_id:'t1'}, [])).not.toBe(''));
- test('المنسق المحدد وحده يؤكد', () => {expect(canConfirmSwap(swap,'c')).toBe(true);expect(canConfirmSwap(swap,'t1')).toBe(false)});
+ test('موافقة المعلم أولاً ثم منسق المادة المقابلة فقط', () => {
+  expect(canConfirmSwap(swap,'c')).toBe(false);
+  expect(canApprovePartner(swap,'t1')).toBe(false);
+  const accepted = approveSwap(swap, 't2', '2026-12-04T08:00:00Z');
+  expect(accepted.status).toBe('awaiting_coordinator');
+  expect(accepted.partner_approved_by).toBe('t2');
+  expect(canConfirmSwap(accepted, 'c')).toBe(true);
+  expect(canConfirmSwap(accepted, 't1')).toBe(false);
+  expect(() => approveSwap(accepted, 't2', '2026-12-04T09:00:00Z')).toThrow();
+  const confirmed = approveSwap(accepted, 'c', '2026-12-04T09:00:00Z');
+  expect(confirmed.status).toBe('confirmed');
+  expect(confirmed.confirmed_by).toBe('c');
+  expect(confirmed.partner_approved_at).toBe('2026-12-04T08:00:00Z');
+ });
+ test('لا يؤكد المنسق طلباً بلا موافقة معلم مسجلة', () => expect(canConfirmSwap({...swap,status:'awaiting_coordinator'},'c')).toBe(false));
+ test('الظهور للطرفين ومنسقي المادتين فقط من المعلمين', () => {
+  const s = {...swap, subject_id:'math',partner_subject_id:'arabic'};
+  const coords = [{user_id:'c1',subject_id:'math'},{user_id:'c2',subject_id:'arabic'},{user_id:'c3',subject_id:'science'}];
+  for (const uid of ['t1','t2','c','c1','c2']) expect(canViewSwap(s,uid,'teacher',coords)).toBe(true);
+  expect(canViewSwap(s,'c3','teacher',coords)).toBe(false);
+  expect(canViewSwap(s,'unrelated','teacher',coords)).toBe(false);
+ });
+ test('المشرف العام والأكاديمي وشؤون الطلاب يرون طلبات التبديل', () => {
+  for (const role of ['admin','academic_deputy','student_affairs']) expect(canViewSwap(swap,'viewer',role,[])).toBe(true);
+  expect(canViewSwap(swap,'viewer','social_specialist',[])).toBe(false);
+ });
+ test('يفحص التعارض في تاريخ وحصة الطرف المقابل أيضاً', () => {
+  const s = {...swap,partner_date:'2026-12-07',partner_period:5};
+  expect(swapConflict({...swap,id:'b',date:'2026-12-07',period:5},[s])).not.toBe('');
+  expect(swapConflict({...swap,id:'b',date:'2026-12-08',period:4,partner_date:'2026-12-07',partner_period:5},[s])).not.toBe('');
+  expect(swapConflict({...swap,id:'b',date:'2026-12-08',period:4},[s])).toBe('');
+ });
+ test('الطلبات المرفوضة لا تمنع تبديلات جديدة', () => expect(swapConflict({...swap,id:'b'},[{...swap,status:'rejected'}])).toBe(''));
  test('لا يحذف المؤكد إلا المشرف العام', () => {const confirmed={...swap,status:'confirmed' as const};expect(canDeleteSwap(confirmed,'t1','teacher')).toBe(false);expect(canDeleteSwap(confirmed,'c','teacher')).toBe(false);expect(canDeleteSwap(confirmed,'a','admin')).toBe(true)});
  test('صاحب الطلب يستطيع حذف الجاري', () => expect(canDeleteSwap(swap,'t1','teacher')).toBe(true));
 });
